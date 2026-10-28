@@ -179,6 +179,14 @@ kevent_copyin_one(struct kqueue *kq, const struct kevent64_s *src)
         dbg_printf("kn_disable returned %d", rv);
     } else if (src->flags & EV_ENABLE) {
         kn->kev.flags &= ~EV_DISABLE;
+        // Con EV_ADD, un temporizador que ya existe se rearma con el plazo
+        // nuevo, como en XNU. libdispatch lo rearma con EV_ADD|EV_ENABLE;
+        // si se quedaba el plazo viejo, un timeout de 0.15 s del run loop
+        // esperaba lo que faltara del temporizador anterior (hasta 30 s).
+        if ((src->flags & EV_ADD) && src->filter == EVFILT_TIMER) {
+            kn->kev.data = src->data;
+            kn->kev.fflags = src->fflags;
+        }
         rv = filt->kn_enable(filt, kn);
         dbg_printf("kn_enable returned %d", rv);
     } else if (src->flags & EV_ADD || src->flags == 0 || src->flags & EV_RECEIPT) {
